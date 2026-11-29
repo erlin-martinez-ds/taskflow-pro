@@ -8,13 +8,10 @@ import {
   Patch,
   Post,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { TareasService } from './tareas.service';
 import { CrearTareaDto } from './dto/crear-tarea.dto';
@@ -29,15 +26,9 @@ import { RolNombre } from '../common/roles.enum';
 @ApiBearerAuth()
 @Controller('tareas')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(
-  RolNombre.ADMIN,
-  RolNombre.GERENTE,
-  RolNombre.DESARROLLADOR,
-)
+@Roles(RolNombre.ADMIN, RolNombre.GERENTE, RolNombre.DESARROLLADOR)
 export class TareasController {
-  constructor(
-    private readonly tareasService: TareasService,
-  ) {}
+  constructor(private readonly tareasService: TareasService) {}
 
   @Post()
   @ApiOperation({ summary: 'Crear una tarea' })
@@ -53,9 +44,7 @@ export class TareasController {
 
   @Get('proyecto/:idProyecto')
   @ApiOperation({ summary: 'Consultar tareas de un proyecto' })
-  listarPorProyecto(
-    @Param('idProyecto', ParseIntPipe) idProyecto: number,
-  ) {
+  listarPorProyecto(@Param('idProyecto', ParseIntPipe) idProyecto: number) {
     return this.tareasService.listarPorProyecto(idProyecto);
   }
 
@@ -70,8 +59,9 @@ export class TareasController {
   actualizar(
     @Param('id', ParseIntPipe) id: number,
     @Body() datos: ActualizarTareaDto,
+    @Req() req: { user: { id: number } },
   ) {
-    return this.tareasService.actualizar(id, datos);
+    return this.tareasService.actualizar(id, datos, req.user.id);
   }
 
   @Delete(':id')

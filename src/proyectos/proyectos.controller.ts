@@ -11,11 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ProyectosService } from './proyectos.service';
 import { CrearProyectoDto } from './dto/crear-proyecto.dto';
@@ -31,17 +27,12 @@ import { RolNombre } from '../common/roles.enum';
 @Controller('proyectos')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class ProyectosController {
-  constructor(
-    private readonly proyectosService: ProyectosService,
-  ) {}
+  constructor(private readonly proyectosService: ProyectosService) {}
 
   @Post()
   @Roles(RolNombre.ADMIN, RolNombre.GERENTE)
   @ApiOperation({ summary: 'Crear un proyecto (ADMIN y GERENTE)' })
-  crear(
-    @Body() datos: CrearProyectoDto,
-    @Req() req: { user: { id: number } },
-  ) {
+  crear(@Body() datos: CrearProyectoDto, @Req() req: { user: { id: number } }) {
     return this.proyectosService.crear(datos, req.user.id);
   }
 
@@ -63,8 +54,14 @@ export class ProyectosController {
   actualizar(
     @Param('id', ParseIntPipe) id: number,
     @Body() datos: ActualizarProyectoDto,
+    @Req() req: { user: { id: number; rol: RolNombre } },
   ) {
-    return this.proyectosService.actualizar(id, datos);
+    return this.proyectosService.actualizar(
+      id,
+      datos,
+      req.user.id,
+      req.user.rol === RolNombre.ADMIN,
+    );
   }
 
   @Delete(':id')
