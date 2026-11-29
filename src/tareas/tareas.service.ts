@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { Usuario } from '../usuarios/entities/usuario.entity';
 
 import { CrearTareaDto } from './dto/crear-tarea.dto';
 import { ActualizarTareaDto } from './dto/actualizar-tarea.dto';
+import { NotificacionesGateway } from '../websockets/notificaciones.gateway';
 
 @Injectable()
 export class TareasService {
@@ -23,6 +25,8 @@ export class TareasService {
 
     @InjectRepository(Usuario)
     private readonly usuarioRepository: Repository<Usuario>,
+
+    private readonly notificacionesGateway: NotificacionesGateway,
   ) {}
 
   async crear(datos: CrearTareaDto) {
@@ -50,7 +54,18 @@ export class TareasService {
       estado: datos.estado ?? EstadoTarea.PENDIENTE,
     });
 
-    return this.tareaRepository.save(tarea);
+    const tareaGuardada = await this.tareaRepository.save(tarea);
+
+    this.notificacionesGateway.notificarTareaAsignada(
+      tareaGuardada.idAsignado,
+      {
+        idTarea: tareaGuardada.id,
+        titulo: tareaGuardada.titulo,
+        idProyecto: tareaGuardada.idProyecto,
+      },
+    );
+
+    return tareaGuardada;
   }
 
   async listar() {
@@ -89,8 +104,18 @@ export class TareasService {
     });
   }
 
-  async actualizar(id: number, datos: ActualizarTareaDto) {
+  async actualizar(id: number, datos: ActualizarTareaDto, idUsuario: number) {
     const tarea = await this.buscarPorId(id);
+
+    const estadoAnterior = tarea.estado;
+    const idAsignadoAnterior = tarea.idAsignado;
+
+    // Solo el desarrollador asignado puede cambiar el estado.
+    if (datos.estado !== undefined && tarea.idAsignado !== idUsuario) {
+      throw new ForbiddenException(
+        'Solo el desarrollador asignado puede cambiar el estado de esta tarea',
+      );
+    }
 
     if (datos.idProyecto !== undefined) {
       const proyecto = await this.proyectoRepository.findOneBy({
@@ -117,10 +142,50 @@ export class TareasService {
     }
 
     if (datos.titulo !== undefined) tarea.titulo = datos.titulo;
-    if (datos.descripcion !== undefined) tarea.descripcion = datos.descripcion;
+
+    if (datos.descripcion !== undefined) {
+      tarea.descripcion = datos.descripcion;
+    }
+
     if (datos.estado !== undefined) tarea.estado = datos.estado;
 
-    return this.tareaRepository.save(tarea);
+    const tareaActualizada = await this.tareaRepository.save(tarea);
+
+    // Notificar al nuevo desarrollador cuando cambia la asignación.
+    if (tareaActualizada.idAsignado !== idAsignadoAnterior) {
+      this.notificacionesGateway.notificarTareaAsignada(
+        tareaActualizada.idAsignado,
+        {
+          idTarea: tareaActualizada.id,
+          titulo: tareaActualizada.titulo,
+          idProyecto: tareaActualizada.idProyecto,
+        },
+      );
+    }
+
+    // Notificar cuando realmente cambia el estado.
+    if (
+      datos.estado !== undefined &&
+      tareaActualizada.estado !== estadoAnterior
+    ) {
+      const proyecto = await this.proyectoRepository.findOneBy({
+        id: tareaActualizada.idProyecto,
+      });
+
+      if (proyecto) {
+        this.notificacionesGateway.notificarCambioEstado(
+          [proyecto.idCreador, tareaActualizada.idAsignado],
+          {
+            idTarea: tareaActualizada.id,
+            titulo: tareaActualizada.titulo,
+            estado: tareaActualizada.estado,
+            idProyecto: tareaActualizada.idProyecto,
+          },
+        );
+      }
+    }
+
+    return tareaActualizada;
   }
 
   async eliminar(id: number) {

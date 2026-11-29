@@ -10,11 +10,13 @@ import { TareasService } from './tareas.service';
 
 import { CommonModule } from '../common/common.module';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { WebsocketsModule } from '../websockets/websockets.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Tarea, Proyecto, Usuario]),
     CommonModule,
+    WebsocketsModule,
   ],
   controllers: [TareasController],
   providers: [TareasService, JwtAuthGuard],

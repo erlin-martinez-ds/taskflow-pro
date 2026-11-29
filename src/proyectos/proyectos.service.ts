@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -51,16 +52,32 @@ export class ProyectosService {
     return proyecto;
   }
 
-  async actualizar(id: number, datos: ActualizarProyectoDto) {
+  async actualizar(
+    id: number,
+    datos: ActualizarProyectoDto,
+    idUsuario: number,
+    esAdmin: boolean,
+  ) {
     const proyecto = await this.buscarPorId(id);
 
-    const fechaInicio = datos.fechaInicio ?? String(proyecto.fechaInicio).slice(0, 10);
-    const fechaFin = datos.fechaFin ?? String(proyecto.fechaFin).slice(0, 10);
+    // Solo ADMIN o el creador pueden modificar el proyecto.
+    if (!esAdmin && proyecto.idCreador !== idUsuario) {
+      throw new ForbiddenException(
+        'No tienes permiso para modificar este proyecto',
+      );
+    }
 
+    const fechaInicio =
+      datos.fechaInicio ?? String(proyecto.fechaInicio).slice(0, 10);
+
+    const fechaFin =
+      datos.fechaFin ?? String(proyecto.fechaFin).slice(0, 10);
     this.validarFechas(fechaInicio, fechaFin);
 
     if (datos.nombre !== undefined) proyecto.nombre = datos.nombre;
-    if (datos.descripcion !== undefined) proyecto.descripcion = datos.descripcion;
+    if (datos.descripcion !== undefined) {
+      proyecto.descripcion = datos.descripcion;
+    }
     if (datos.fechaInicio !== undefined) {
       proyecto.fechaInicio = datos.fechaInicio;
     }

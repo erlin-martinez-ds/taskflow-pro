@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TaskFlow Pro - Demo WebSocket</title>
+    <script src="http://localhost:3000/socket.io/socket.io.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 30px;
+        font-family: Arial, sans-serif;
+        background: #f1f5f9;
+        color: #1e293b;
+      }
+      .container {
+        max-width: 950px;
+        margin: auto;
+      }
+      h1 {
+        text-align: center;
+      }
+      .subtitle {
+        text-align: center;
+        color: #64748b;
+      }
+      .panels {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+        margin-top: 30px;
+      }
+      .panel {
+        background: white;
+        padding: 22px;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px #0001;
+      }
+      input {
+        width: 100%;
+        padding: 11px;
+        margin: 10px 0;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+      }
+      button {
+        width: 100%;
+        padding: 11px;
+        border: 0;
+        border-radius: 6px;
+        background: #2563eb;
+        color: white;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #94a3b8;
+        cursor: not-allowed;
+      }
+      .status {
+        margin: 15px 0;
+        font-weight: bold;
+      }
+      .connected {
+        color: #16a34a;
+      }
+      .disconnected {
+        color: #dc2626;
+      }
+      .events {
+        margin-top: 15px;
+        min-height: 180px;
+        max-height: 260px;
+        overflow-y: auto;
+        background: #f8fafc;
+        padding: 12px;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      .event {
+        padding: 10px;
+        margin-bottom: 8px;
+        background: white;
+        border-left: 4px solid #2563eb;
+        border-radius: 4px;
+      }
+      .event small {
+        color: #64748b;
+      }
+      @media (max-width: 650px) {
+        .panels {
+          grid-template-columns: 1fr;
+        }
+        body {
+          padding: 15px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>TaskFlow Pro</h1>
+      <p class="subtitle">
+        Demostración de notificaciones en tiempo real con WebSocket
+      </p>
+
+      <div class="panels">
+        <section class="panel">
+          <h2>Usuario asignado</h2>
+          <p>Carlos Pérez</p>
+          <input
+            id="tokenCarlos"
+            type="password"
+            placeholder="Token JWT de Carlos"
+          />
+          <button id="btnCarlos" onclick="conectar('carlos')">
+            Conectar Carlos
+          </button>
+          <div id="estadoCarlos" class="status disconnected">Desconectado</div>
+          <h3>Notificaciones</h3>
+          <div id="eventosCarlos" class="events"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Creador del proyecto</h2>
+          <p>Andrés Felipe Ramírez</p>
+          <input
+            id="tokenAndres"
+            type="password"
+            placeholder="Token JWT de Andrés"
+          />
+          <button id="btnAndres" onclick="conectar('andres')">
+            Conectar Andrés
+          </button>
+          <div id="estadoAndres" class="status disconnected">Desconectado</div>
+          <h3>Notificaciones</h3>
+          <div id="eventosAndres" class="events"></div>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      const conexiones = {};
+
+      function agregarEvento(usuario, titulo, datos) {
+        const contenedor = document.getElementById('eventos' + usuario);
+        const evento = document.createElement('div');
+        evento.className = 'event';
+
+        const encabezado = document.createElement('strong');
+        encabezado.textContent = titulo;
+
+        const fecha = document.createElement('small');
+        fecha.textContent = new Date().toLocaleTimeString();
+
+        const detalle = document.createElement('pre');
+        detalle.textContent = JSON.stringify(datos, null, 2);
+        detalle.style.whiteSpace = 'pre-wrap';
+
+        evento.append(encabezado, document.createElement('br'), fecha, detalle);
+        contenedor.prepend(evento);
+      }
+
+      function conectar(usuario) {
+        const esCarlos = usuario === 'carlos';
+        const sufijo = esCarlos ? 'Carlos' : 'Andres';
+        const token = document.getElementById('token' + sufijo).value.trim();
+
+        if (!token) {
+          alert('Ingresa el token JWT de ' + sufijo);
+          return;
+        }
+
+        if (conexiones[usuario]) {
+          conexiones[usuario].disconnect();
+        }
+
+        const socket = io('http://localhost:3000', {
+          auth: { token },
+          transports: ['websocket'],
+        });
+
+        conexiones[usuario] = socket;
+
+        const estado = document.getElementById('estado' + sufijo);
+        const boton = document.getElementById('btn' + sufijo);
+
+        socket.on('connect', () => {
+          estado.textContent = 'Conectado correctamente';
+          estado.className = 'status connected';
+          boton.disabled = true;
+        });
+
+        socket.on('connect_error', (error) => {
+          estado.textContent = 'Error de conexión: ' + error.message;
+          estado.className = 'status disconnected';
+          boton.disabled = false;
+        });
+
+        socket.on('disconnect', () => {
+          estado.textContent = 'Desconectado';
+          estado.className = 'status disconnected';
+          boton.disabled = false;
+        });
+
+        socket.on('tarea.asignada', (datos) => {
+          agregarEvento(sufijo, 'Nueva tarea asignada', datos);
+        });
+
+        socket.on('tarea.estado.actualizado', (datos) => {
+          agregarEvento(sufijo, 'Estado de tarea actualizado', datos);
+        });
+      }
+    </script>
+  </body>
+</html>
