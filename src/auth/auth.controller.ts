@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
+import { Throttle } from '@nestjs/throttler'; 
 
 import { AuthService } from './auth.service';
 import { RegistroDto } from './dto/registro.dto';
@@ -28,7 +29,7 @@ export class AuthController {
   registrar(@Body() datos: RegistroDto) {
     return this.authService.registrar(datos);
   }
-
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')
   @ApiOperation({ summary: 'Iniciar sesión y obtener un JWT' })
   login(@Body() datos: LoginDto) {
