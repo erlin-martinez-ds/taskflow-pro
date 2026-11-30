@@ -11,6 +11,7 @@ import { RolesModule } from './roles/roles.module';
 import { ProyectosModule } from './proyectos/proyectos.module';
 import { TareasModule } from './tareas/tareas.module';
 import { CommonModule } from './common/common.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { CommonModule } from './common/common.module';
     ProyectosModule,
     TareasModule,
     CommonModule,
+    MailModule,
   ],
   providers: [
     {
