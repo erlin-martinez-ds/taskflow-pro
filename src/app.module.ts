@@ -35,6 +35,7 @@ import { MailModule } from './mail/mail.module';
       }),
     }),
 
+    // Configura el transporte SMTP desde las variables de entorno.
     MailerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

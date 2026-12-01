@@ -212,6 +212,7 @@ export class TareasService {
 
         if (tareaActualizada.estado === EstadoTarea.COMPLETADA) {
           try {
+            // El gerente que recibe el correo es quien creó el proyecto.
             const gerente = await this.usuarioRepository.findOneBy({
               id: proyecto.idCreador,
             });

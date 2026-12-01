@@ -28,6 +28,7 @@ export class MailService {
     const ruta = join(__dirname, 'templates', `${nombre}.html`);
     const html = readFileSync(ruta, 'utf-8');
 
+    // Escapa los valores dinámicos antes de insertarlos en el HTML.
     return html.replace(/{{\s*(\w+)\s*}}/g, (_, clave: string) =>
       this.escaparHtml(valores[clave] ?? ''),
     );
