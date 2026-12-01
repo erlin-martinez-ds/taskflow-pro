@@ -1,7 +1,7 @@
-
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -18,6 +18,8 @@ import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class TareasService {
+  private readonly logger = new Logger(TareasService.name);
+
   constructor(
     @InjectRepository(Tarea)
     private readonly tareaRepository: Repository<Tarea>,
@@ -81,8 +83,7 @@ export class TareasService {
       email: usuario.correo,
       nombreDesarrollador: usuario.nombre,
       tituloTarea: tareaGuardada.titulo,
-      descripcionTarea:
-        tareaGuardada.descripcion ?? 'Sin descripción',
+      descripcionTarea: tareaGuardada.descripcion ?? 'Sin descripción',
       nombreProyecto: proyecto.nombre,
       nombreGerente: gerente?.nombre ?? 'Gerente del proyecto',
     });
@@ -126,11 +127,7 @@ export class TareasService {
     });
   }
 
-  async actualizar(
-    id: number,
-    datos: ActualizarTareaDto,
-    idUsuario: number,
-  ) {
+  async actualizar(id: number, datos: ActualizarTareaDto, idUsuario: number) {
     const tarea = await this.buscarPorId(id);
 
     const estadoAnterior = tarea.estado;
@@ -212,6 +209,32 @@ export class TareasService {
             idProyecto: tareaActualizada.idProyecto,
           },
         );
+
+        if (tareaActualizada.estado === EstadoTarea.COMPLETADA) {
+          try {
+            const gerente = await this.usuarioRepository.findOneBy({
+              id: proyecto.idCreador,
+            });
+
+            if (gerente) {
+              void this.mailService.enviarNotificacionTareaCompletada({
+                email: gerente.correo,
+                nombreGerente: gerente.nombre,
+                tituloTarea: tareaActualizada.titulo,
+                nombreProyecto: proyecto.nombre,
+              });
+            } else {
+              this.logger.warn(
+                `No se encontró al gerente ${proyecto.idCreador} del proyecto ${proyecto.id} para notificar la tarea ${tareaActualizada.id}`,
+              );
+            }
+          } catch (error) {
+            this.logger.error(
+              `Error buscando al gerente ${proyecto.idCreador} del proyecto ${proyecto.id} para notificar la tarea ${tareaActualizada.id}`,
+              error instanceof Error ? error.stack : String(error),
+            );
+          }
+        }
       }
     }
 

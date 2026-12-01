@@ -70,4 +70,37 @@ export class MailService {
       );
     }
   }
+
+  async enviarNotificacionTareaCompletada(datos: {
+    email: string;
+    nombreGerente: string;
+    tituloTarea: string;
+    nombreProyecto: string;
+  }): Promise<void> {
+    if (!this.esEmailValido(datos.email)) {
+      this.logger.warn(
+        `Correo inválido o no registrado, no se envía notificación de tarea completada: ${datos.email}`,
+      );
+      return;
+    }
+
+    try {
+      const html = this.cargarPlantilla('tarea-completada', {
+        nombreGerente: datos.nombreGerente,
+        tituloTarea: datos.tituloTarea,
+        nombreProyecto: datos.nombreProyecto,
+      });
+
+      await this.mailerService.sendMail({
+        to: datos.email,
+        subject: `Tarea completada: ${datos.tituloTarea}`,
+        html,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Error enviando notificación de tarea completada a ${datos.email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
 }
