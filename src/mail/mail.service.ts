@@ -1,26 +1,36 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import * as nodemailer from 'nodemailer';
+import { MailerService } from '@nestjs-modules/mailer';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private transporter: nodemailer.Transporter;
 
-  constructor(private readonly config: ConfigService) {
-    this.transporter = nodemailer.createTransport({
-      host: this.config.get<string>('MAIL_HOST'),
-      port: Number(this.config.get('MAIL_PORT')),
-      secure: false,
-      auth: {
-        user: this.config.get<string>('MAIL_USER'),
-        pass: this.config.get<string>('MAIL_PASS'),
-      },
-    });
-  }
+  constructor(private readonly mailerService: MailerService) {}
 
   private esEmailValido(email?: string): boolean {
     return !!email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  private escaparHtml(texto: string): string {
+    return texto
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  private cargarPlantilla(
+    nombre: string,
+    valores: Record<string, string>,
+  ): string {
+    const ruta = join(__dirname, 'templates', `${nombre}.html`);
+    const html = readFileSync(ruta, 'utf-8');
+
+    return html.replace(/{{\s*(\w+)\s*}}/g, (_, clave: string) =>
+      this.escaparHtml(valores[clave] ?? ''),
+    );
   }
 
   async enviarAsignacionTarea(datos: {
@@ -37,12 +47,20 @@ export class MailService {
       );
       return;
     }
+
     try {
-      await this.transporter.sendMail({
-        from: this.config.get<string>('MAIL_FROM'),
+      const html = this.cargarPlantilla('asignacion-tarea', {
+        nombreDesarrollador: datos.nombreDesarrollador,
+        tituloTarea: datos.tituloTarea,
+        descripcionTarea: datos.descripcionTarea,
+        nombreProyecto: datos.nombreProyecto,
+        nombreGerente: datos.nombreGerente,
+      });
+
+      await this.mailerService.sendMail({
         to: datos.email,
         subject: `Nueva tarea asignada: ${datos.tituloTarea}`,
-        html: this.plantillaAsignacion(datos),
+        html,
       });
     } catch (error) {
       // No se relanza: la asignación ya fue exitosa y no debe revertirse
@@ -51,30 +69,5 @@ export class MailService {
         error instanceof Error ? error.stack : String(error),
       );
     }
-  }
-
-  private plantillaAsignacion(d: {
-    nombreDesarrollador: string;
-    tituloTarea: string;
-    descripcionTarea: string;
-    nombreProyecto: string;
-    nombreGerente: string;
-  }): string {
-    return `
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #ddd;border-radius:8px;">
-      <div style="background:#1f4e79;color:#fff;padding:16px;border-radius:8px 8px 0 0;">
-        <h2 style="margin:0;">Nueva tarea asignada</h2>
-      </div>
-      <div style="padding:20px;">
-        <p>Hola <strong>${d.nombreDesarrollador}</strong>,</p>
-        <p>Se te ha asignado una nueva tarea:</p>
-        <table style="width:100%;border-collapse:collapse;">
-          <tr><td style="padding:6px;"><strong>Tarea</strong></td><td>${d.tituloTarea}</td></tr>
-          <tr><td style="padding:6px;"><strong>Descripción</strong></td><td>${d.descripcionTarea}</td></tr>
-          <tr><td style="padding:6px;"><strong>Proyecto</strong></td><td>${d.nombreProyecto}</td></tr>
-          <tr><td style="padding:6px;"><strong>Asignada por</strong></td><td>${d.nombreGerente}</td></tr>
-        </table>
-      </div>
-    </div>`;
   }
 }
