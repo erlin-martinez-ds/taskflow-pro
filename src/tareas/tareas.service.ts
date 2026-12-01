@@ -1,3 +1,4 @@
+
 import {
   ForbiddenException,
   Injectable,
@@ -13,6 +14,7 @@ import { Usuario } from '../usuarios/entities/usuario.entity';
 import { CrearTareaDto } from './dto/crear-tarea.dto';
 import { ActualizarTareaDto } from './dto/actualizar-tarea.dto';
 import { NotificacionesGateway } from '../websockets/notificaciones.gateway';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class TareasService {
@@ -27,6 +29,8 @@ export class TareasService {
     private readonly usuarioRepository: Repository<Usuario>,
 
     private readonly notificacionesGateway: NotificacionesGateway,
+
+    private readonly mailService: MailService,
   ) {}
 
   async crear(datos: CrearTareaDto) {
@@ -64,6 +68,24 @@ export class TareasService {
         idProyecto: tareaGuardada.idProyecto,
       },
     );
+
+    // Buscar al gerente que creó el proyecto.
+    const gerente = proyecto.idCreador
+      ? await this.usuarioRepository.findOneBy({
+          id: proyecto.idCreador,
+        })
+      : null;
+
+    // Enviar correo al desarrollador asignado.
+    void this.mailService.enviarAsignacionTarea({
+      email: usuario.correo,
+      nombreDesarrollador: usuario.nombre,
+      tituloTarea: tareaGuardada.titulo,
+      descripcionTarea:
+        tareaGuardada.descripcion ?? 'Sin descripción',
+      nombreProyecto: proyecto.nombre,
+      nombreGerente: gerente?.nombre ?? 'Gerente del proyecto',
+    });
 
     return tareaGuardada;
   }
@@ -104,7 +126,11 @@ export class TareasService {
     });
   }
 
-  async actualizar(id: number, datos: ActualizarTareaDto, idUsuario: number) {
+  async actualizar(
+    id: number,
+    datos: ActualizarTareaDto,
+    idUsuario: number,
+  ) {
     const tarea = await this.buscarPorId(id);
 
     const estadoAnterior = tarea.estado;
@@ -141,13 +167,17 @@ export class TareasService {
       tarea.idAsignado = datos.idAsignado;
     }
 
-    if (datos.titulo !== undefined) tarea.titulo = datos.titulo;
+    if (datos.titulo !== undefined) {
+      tarea.titulo = datos.titulo;
+    }
 
     if (datos.descripcion !== undefined) {
       tarea.descripcion = datos.descripcion;
     }
 
-    if (datos.estado !== undefined) tarea.estado = datos.estado;
+    if (datos.estado !== undefined) {
+      tarea.estado = datos.estado;
+    }
 
     const tareaActualizada = await this.tareaRepository.save(tarea);
 

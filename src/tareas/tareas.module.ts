@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { MailModule } from '../mail/mail.module';
 
 import { Tarea } from './entities/tarea.entity';
 import { Proyecto } from '../proyectos/entities/proyecto.entity';
@@ -17,6 +18,7 @@ import { WebsocketsModule } from '../websockets/websockets.module';
     TypeOrmModule.forFeature([Tarea, Proyecto, Usuario]),
     CommonModule,
     WebsocketsModule,
+    MailModule,
   ],
   controllers: [TareasController],
   providers: [TareasService, JwtAuthGuard],
